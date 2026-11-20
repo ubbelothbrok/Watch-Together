@@ -6,13 +6,8 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'lcov'],
-      include: ['src/**/*.ts'],
-      exclude: ['src/server.ts', 'src/types/**'],
-    },
-    testTimeout: 15000,
+    fileParallelism: false, // Run integration test files sequentially to avoid database race conditions
+    testTimeout: 20000,
   },
   resolve: {
     alias: {

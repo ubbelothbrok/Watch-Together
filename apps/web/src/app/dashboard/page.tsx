@@ -1,13 +1,19 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
+import { api } from '@/services/api';
+import { CreateRoomModal } from '@/components/room/CreateRoomModal';
+import type { RoomPublic } from '@watch-together/shared';
 
 export default function DashboardPage() {
   const router = useRouter();
   const { user, isInitialized, isLoading, checkAuth, logout } = useAuthStore();
+  const [rooms, setRooms] = useState<RoomPublic[]>([]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isLoadingRooms, setIsLoadingRooms] = useState(false);
 
   useEffect(() => {
     checkAuth();
@@ -19,6 +25,22 @@ export default function DashboardPage() {
     }
   }, [isInitialized, user, isLoading, router]);
 
+  useEffect(() => {
+    async function loadUserRooms() {
+      if (!user) return;
+      try {
+        setIsLoadingRooms(true);
+        const data = await api.getUserRooms();
+        setRooms(data);
+      } catch {
+        // Fallback
+      } finally {
+        setIsLoadingRooms(false);
+      }
+    }
+    loadUserRooms();
+  }, [user]);
+
   const handleLogout = async () => {
     await logout();
     router.push('/');
@@ -26,7 +48,7 @@ export default function DashboardPage() {
 
   if (!isInitialized || isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center bg-surface-900">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-500 border-t-transparent" />
           <p className="text-sm text-surface-400">Loading your profile...</p>
@@ -83,49 +105,71 @@ export default function DashboardPage() {
 
           <div className="flex items-center gap-3">
             <button
-              onClick={() => alert('Room creation modal will open in Phase 4')}
+              onClick={() => setIsModalOpen(true)}
               className="btn-primary text-sm"
             >
               + Create Room
             </button>
-            <button
-              onClick={() => alert('Join room modal will open in Phase 4')}
+            <Link
+              href="/join"
               className="btn-secondary text-sm"
             >
               Join Room
-            </button>
+            </Link>
           </div>
         </div>
 
         {/* Dashboard Grid */}
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {/* Active Rooms Card */}
-          <div className="card">
+          {/* User's Rooms */}
+          <div className="card lg:col-span-2">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-white">Active Rooms</h3>
-              <span className="rounded-full bg-brand-500/20 px-2 py-0.5 text-xs font-medium text-brand-300">
-                0 Live
+              <h3 className="text-lg font-semibold text-white">Your Watch Rooms</h3>
+              <span className="rounded-full bg-brand-500/20 px-2.5 py-0.5 text-xs font-medium text-brand-300">
+                {rooms.length} {rooms.length === 1 ? 'Room' : 'Rooms'}
               </span>
             </div>
-            <div className="flex min-h-[160px] flex-col items-center justify-center rounded-xl border border-dashed border-surface-600/60 p-6 text-center">
-              <p className="text-sm text-surface-400">No rooms currently active.</p>
-              <button
-                onClick={() => alert('Room creation modal will open in Phase 4')}
-                className="mt-3 text-xs font-semibold text-brand-400 hover:text-brand-300"
-              >
-                Start a Watch Party →
-              </button>
-            </div>
-          </div>
 
-          {/* Recent Rooms Card */}
-          <div className="card">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-white">Recent Rooms</h3>
-            </div>
-            <div className="flex min-h-[160px] flex-col items-center justify-center rounded-xl border border-dashed border-surface-600/60 p-6 text-center">
-              <p className="text-sm text-surface-400">You haven't joined any rooms yet.</p>
-            </div>
+            {isLoadingRooms ? (
+              <div className="flex h-32 items-center justify-center">
+                <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+              </div>
+            ) : rooms.length === 0 ? (
+              <div className="flex min-h-[160px] flex-col items-center justify-center rounded-xl border border-dashed border-surface-600/60 p-6 text-center">
+                <p className="text-sm text-surface-400">You haven't created or joined any rooms yet.</p>
+                <button
+                  onClick={() => setIsModalOpen(true)}
+                  className="mt-3 text-xs font-semibold text-brand-400 hover:text-brand-300"
+                >
+                  Start your first Watch Party →
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {rooms.map((room) => (
+                  <Link
+                    key={room.id}
+                    href={`/room/${room.id}`}
+                    className="group rounded-xl border border-surface-600/60 bg-surface-800/80 p-4 transition-all hover:border-brand-500/50 hover:bg-surface-800"
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="font-semibold text-white group-hover:text-brand-300 transition-colors truncate">
+                        {room.name}
+                      </h4>
+                      {room.isLocked && (
+                        <span className="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">
+                          Locked
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-surface-400">
+                      <span>Code: <code className="text-brand-300 font-mono">{room.inviteCode}</code></span>
+                      <span>Enter Room →</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Account Overview */}
@@ -134,6 +178,10 @@ export default function DashboardPage() {
               <h3 className="text-lg font-semibold text-white">Your Account</h3>
             </div>
             <div className="space-y-3 text-sm">
+              <div className="flex justify-between border-b border-surface-600/40 pb-2">
+                <span className="text-surface-400">Username</span>
+                <span className="font-medium text-surface-200">{user.username}</span>
+              </div>
               <div className="flex justify-between border-b border-surface-600/40 pb-2">
                 <span className="text-surface-400">Email</span>
                 <span className="font-medium text-surface-200">{user.email}</span>
@@ -155,6 +203,12 @@ export default function DashboardPage() {
           </div>
         </div>
       </main>
+
+      {/* Create Room Modal */}
+      <CreateRoomModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+      />
     </div>
   );
 }

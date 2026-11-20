@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/authRoutes.js';
 import { userRoutes } from './routes/userRoutes.js';
+import { roomRoutes } from './routes/roomRoutes.js';
 
 export function createApp(): express.Express {
   const app = express();
@@ -47,6 +48,7 @@ export function createApp(): express.Express {
   const apiV1: Router = Router();
   apiV1.use('/auth', authRoutes);
   apiV1.use('/users', userRoutes);
+  apiV1.use('/rooms', roomRoutes);
 
   app.use('/api/v1', apiV1);
 

@@ -1,12 +1,12 @@
 # WatchTogether – Project Status
 
-> Last updated: Phase 3 – Authentication Complete
+> Last updated: Phase 4 – Room Management Complete
 
 ---
 
 ## Current Phase
 
-**Phase 3 – Database and Authentication (Completed) → Phase 4 – Room Management (Next)**
+**Phase 4 – Room Management (Completed) → Phase 5 – Video Player (Next)**
 
 ---
 
@@ -66,60 +66,74 @@
   - [x] Integration tests with Supertest against live Postgres and Redis (3/3 passing)
 - [x] Frontend (`@watch-together/web`)
   - [x] Next.js 15 App Router setup
-  - [x] Tailwind CSS with custom brand palette (brand purple, accent blue, surface darks)
+  - [x] Tailwind CSS with custom brand palette
   - [x] Landing page with Hero, Feature cards, How It Works, and Footer
-  - [x] Dark theme and responsive design
-  - [x] Next.js production build (`next build`) verified clean (4/4 static pages generated)
 
 ### Phase 3 – Database and Authentication
 - [x] Argon2id password hashing implementation with memory-hard parameters (`authService.ts`)
-- [x] Session repository (`sessionRepository.ts`) & User repository (`userRepository.ts`)
-- [x] Secure HTTP-only SameSite cookie session management (`SESSION_CONFIG`)
-- [x] `POST /api/v1/auth/register` (validates Zod input, duplicate checks, hashes password, creates user & session)
-- [x] `POST /api/v1/auth/login` (verifies Argon2id hash, issues session cookie)
-- [x] `POST /api/v1/auth/logout` (invalidates session in database, clears cookie)
-- [x] `GET /api/v1/auth/me` (retrieves current authenticated user)
-- [x] `GET /api/v1/users/me` (retrieves full profile)
-- [x] `PATCH /api/v1/users/me` (updates username/avatar with uniqueness check)
+- [x] Session repository & User repository
+- [x] Secure HTTP-only SameSite cookie session management
+- [x] `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
+- [x] `GET /api/v1/users/me`, `PATCH /api/v1/users/me`
 - [x] `requireAuth` & `optionalAuth` Express middlewares
-- [x] 10 integration tests in `apps/api/tests/auth.test.ts` (all 10 passing)
-- [x] Frontend API Client service (`apps/web/src/services/api.ts`) with credentials support
+- [x] 10 authentication & user lifecycle integration tests passing
+- [x] Frontend API Client service (`apps/web/src/services/api.ts`)
 - [x] Frontend Zustand Auth Store (`apps/web/src/stores/authStore.ts`)
 - [x] Frontend Login page (`apps/web/src/app/(auth)/login/page.tsx`)
 - [x] Frontend Registration page (`apps/web/src/app/(auth)/register/page.tsx`)
-- [x] Frontend Dashboard page (`apps/web/src/app/dashboard/page.tsx`) with user stats and quick actions
-- [x] Full monorepo typecheck and Next.js static build verified (7/7 pages generated)
+
+### Phase 4 – Room Management
+- [x] Room Repository (`apps/api/src/repositories/roomRepository.ts`) with atomic creator-as-owner transactions
+- [x] Room Service (`apps/api/src/services/roomService.ts`)
+  - [x] Cryptographic 8-character invitation code generator
+  - [x] Room slug generator
+  - [x] Capacity limit enforcement (2–50 participants)
+  - [x] Room lock enforcement
+  - [x] Role-based permission checks (OWNER, ADMIN, MEMBER)
+  - [x] Ownership transfer logic
+  - [x] Member kick protection
+- [x] Room Controller (`apps/api/src/controllers/roomController.ts`)
+- [x] Room REST Routes (`apps/api/src/routes/roomRoutes.ts`)
+  - [x] `POST /api/v1/rooms` (create room)
+  - [x] `GET /api/v1/rooms` (list user's joined rooms)
+  - [x] `GET /api/v1/rooms/public` (list public rooms)
+  - [x] `GET /api/v1/rooms/:roomId` (room details with members)
+  - [x] `POST /api/v1/rooms/join` (join by invite code)
+  - [x] `DELETE /api/v1/rooms/:roomId/members/me` (leave room)
+  - [x] `PATCH /api/v1/rooms/:roomId` (update settings)
+  - [x] `DELETE /api/v1/rooms/:roomId` (delete room)
+  - [x] `POST /api/v1/rooms/:roomId/transfer-owner` (transfer ownership)
+  - [x] `DELETE /api/v1/rooms/:roomId/members/:userId` (kick member)
+- [x] 9 Room lifecycle integration tests (`apps/api/tests/room.test.ts`) passing
+- [x] Frontend Room UI:
+  - [x] Create Room Modal (`apps/web/src/components/room/CreateRoomModal.tsx`)
+  - [x] Join Room page (`apps/web/src/app/join/page.tsx`)
+  - [x] Watch Room page layout (`apps/web/src/app/room/[roomId]/page.tsx`) with video stage, invite link copying, leave room, and chat sidebar
+  - [x] Dashboard updated with active room cards and real-time room listing
+- [x] Full monorepo typecheck clean (0 errors) & static build verified (8/8 routes)
 
 ---
 
 ## Pending Tasks
 
-### Phase 4 – Room Management (Next)
-- [ ] Room Repository (`apps/api/src/repositories/roomRepository.ts`)
-- [ ] Room Service (`apps/api/src/services/roomService.ts`) with cryptographic invite code generation
-- [ ] Room Controller (`apps/api/src/controllers/roomController.ts`)
-- [ ] Room routes (`apps/api/src/routes/roomRoutes.ts`):
-  - [ ] `POST /api/v1/rooms` (create room)
-  - [ ] `GET /api/v1/rooms` (list user/public rooms)
-  - [ ] `GET /api/v1/rooms/:roomId` (room details & members)
-  - [ ] `POST /api/v1/rooms/join` (join via invite code)
-  - [ ] `DELETE /api/v1/rooms/:roomId/members/me` (leave room)
-  - [ ] `PATCH /api/v1/rooms/:roomId` (lock/unlock, rename)
-  - [ ] `DELETE /api/v1/rooms/:roomId` (delete room - owner only)
-  - [ ] `POST /api/v1/rooms/:roomId/transfer-owner` (transfer ownership)
-  - [ ] `DELETE /api/v1/rooms/:roomId/members/:userId` (kick member - owner/admin)
-- [ ] Room integration tests
-- [ ] Frontend Room UI:
-  - [ ] Create room modal
-  - [ ] Join room page (`apps/web/src/app/join/page.tsx`)
-  - [ ] Room main page layout (`apps/web/src/app/room/[roomId]/page.tsx`)
+### Phase 5 – Video Player (Next)
+- [ ] Provider abstraction (`IVideoPlayerProvider`)
+- [ ] YouTube Player provider (IFrame API)
+- [ ] HTML5 MP4 Video provider
+- [ ] HLS provider (hls.js)
+- [ ] URL validator & provider selector (regex YouTube IDs, MP4, HLS detection)
+- [ ] Video queue REST endpoints:
+  - [ ] `POST /api/v1/rooms/:roomId/videos` (add video)
+  - [ ] `GET /api/v1/rooms/:roomId/videos` (list videos)
+  - [ ] `POST /api/v1/rooms/:roomId/videos/:videoId/select` (set active video)
+- [ ] Player UI controls (Play/Pause, custom seek bar, timestamp display, volume, speed dropdown, fullscreen)
 
 ---
 
 ## Test Status
 
-- **API Tests**: 13 passed, 0 failed (10 Auth/User + 3 Health/Readiness)
-- **Typecheck**: 0 errors across all 3 packages (`packages/shared`, `apps/api`, `apps/web`)
-- **Next.js Production Build**: 7 routes compiled successfully
+- **API Tests**: 22 passed, 0 failed (9 Room + 10 Auth + 3 Health)
+- **Typecheck**: 0 errors across all packages
+- **Next.js Production Build**: 8 routes successfully generated
 - **PostgreSQL**: Connected and verified
 - **Redis**: Connected and verified

@@ -4,6 +4,16 @@ import { createApp } from '../src/app.js';
 import { connectDatabase, disconnectDatabase, prisma } from '../src/infrastructure/database.js';
 import { connectRedis, disconnectRedis } from '../src/infrastructure/redis.js';
 
+async function cleanDb() {
+  await prisma.chatMessage.deleteMany();
+  await prisma.video.deleteMany();
+  await prisma.watchHistory.deleteMany();
+  await prisma.roomMember.deleteMany();
+  await prisma.room.deleteMany();
+  await prisma.session.deleteMany();
+  await prisma.user.deleteMany();
+}
+
 describe('Authentication & User Management Flow', () => {
   const app = createApp();
   let sessionCookie: string = '';
@@ -11,14 +21,11 @@ describe('Authentication & User Management Flow', () => {
   beforeAll(async () => {
     await connectDatabase();
     await connectRedis();
-    // Clean up test data
-    await prisma.session.deleteMany();
-    await prisma.user.deleteMany();
+    await cleanDb();
   });
 
   afterAll(async () => {
-    await prisma.session.deleteMany();
-    await prisma.user.deleteMany();
+    await cleanDb();
     await disconnectRedis();
     await disconnectDatabase();
   });

@@ -3,6 +3,11 @@ import type {
   LoginInput,
   UserPublic,
   UpdateProfileInput,
+  CreateRoomInput,
+  JoinRoomInput,
+  UpdateRoomInput,
+  RoomPublic,
+  RoomWithMembers,
   ApiResponse,
 } from '@watch-together/shared';
 
@@ -65,6 +70,65 @@ class ApiClient {
     return this.request<UserPublic>('/api/v1/users/me', {
       method: 'PATCH',
       body: JSON.stringify(input),
+    });
+  }
+
+  // --- Room Endpoints ---
+  async createRoom(input: CreateRoomInput): Promise<RoomPublic> {
+    return this.request<RoomPublic>('/api/v1/rooms', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  async getRoom(roomId: string): Promise<RoomWithMembers> {
+    return this.request<RoomWithMembers>(`/api/v1/rooms/${roomId}`);
+  }
+
+  async getUserRooms(): Promise<RoomPublic[]> {
+    return this.request<RoomPublic[]>('/api/v1/rooms');
+  }
+
+  async getPublicRooms(): Promise<RoomWithMembers[]> {
+    return this.request<RoomWithMembers[]>('/api/v1/rooms/public');
+  }
+
+  async joinRoom(input: JoinRoomInput): Promise<RoomWithMembers> {
+    return this.request<RoomWithMembers>('/api/v1/rooms/join', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  async leaveRoom(roomId: string): Promise<void> {
+    await this.request<{ message: string }>(`/api/v1/rooms/${roomId}/members/me`, {
+      method: 'DELETE',
+    });
+  }
+
+  async updateRoom(roomId: string, input: UpdateRoomInput): Promise<RoomPublic> {
+    return this.request<RoomPublic>(`/api/v1/rooms/${roomId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  }
+
+  async deleteRoom(roomId: string): Promise<void> {
+    await this.request<{ message: string }>(`/api/v1/rooms/${roomId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async kickMember(roomId: string, userId: string): Promise<void> {
+    await this.request<{ message: string }>(`/api/v1/rooms/${roomId}/members/${userId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async transferOwnership(roomId: string, newOwnerId: string): Promise<void> {
+    await this.request<{ message: string }>(`/api/v1/rooms/${roomId}/transfer-owner`, {
+      method: 'POST',
+      body: JSON.stringify({ newOwnerId }),
     });
   }
 }
