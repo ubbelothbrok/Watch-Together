@@ -1,12 +1,12 @@
 # WatchTogether – Project Status
 
-> Last updated: Phase 2 – Foundation Complete
+> Last updated: Phase 3 – Authentication Complete
 
 ---
 
 ## Current Phase
 
-**Phase 2 – Foundation (Completed) → Phase 3 – Database and Authentication (Next)**
+**Phase 3 – Database and Authentication (Completed) → Phase 4 – Room Management (Next)**
 
 ---
 
@@ -70,32 +70,56 @@
   - [x] Landing page with Hero, Feature cards, How It Works, and Footer
   - [x] Dark theme and responsive design
   - [x] Next.js production build (`next build`) verified clean (4/4 static pages generated)
-- [x] Quality Assurance
-  - [x] Full monorepo typecheck (`pnpm -r run typecheck`) passed with 0 errors
-  - [x] Unit/integration tests executed and passing
+
+### Phase 3 – Database and Authentication
+- [x] Argon2id password hashing implementation with memory-hard parameters (`authService.ts`)
+- [x] Session repository (`sessionRepository.ts`) & User repository (`userRepository.ts`)
+- [x] Secure HTTP-only SameSite cookie session management (`SESSION_CONFIG`)
+- [x] `POST /api/v1/auth/register` (validates Zod input, duplicate checks, hashes password, creates user & session)
+- [x] `POST /api/v1/auth/login` (verifies Argon2id hash, issues session cookie)
+- [x] `POST /api/v1/auth/logout` (invalidates session in database, clears cookie)
+- [x] `GET /api/v1/auth/me` (retrieves current authenticated user)
+- [x] `GET /api/v1/users/me` (retrieves full profile)
+- [x] `PATCH /api/v1/users/me` (updates username/avatar with uniqueness check)
+- [x] `requireAuth` & `optionalAuth` Express middlewares
+- [x] 10 integration tests in `apps/api/tests/auth.test.ts` (all 10 passing)
+- [x] Frontend API Client service (`apps/web/src/services/api.ts`) with credentials support
+- [x] Frontend Zustand Auth Store (`apps/web/src/stores/authStore.ts`)
+- [x] Frontend Login page (`apps/web/src/app/(auth)/login/page.tsx`)
+- [x] Frontend Registration page (`apps/web/src/app/(auth)/register/page.tsx`)
+- [x] Frontend Dashboard page (`apps/web/src/app/dashboard/page.tsx`) with user stats and quick actions
+- [x] Full monorepo typecheck and Next.js static build verified (7/7 pages generated)
 
 ---
 
 ## Pending Tasks
 
-### Phase 3 – Database and Authentication (Next)
-- [ ] User registration endpoint (`POST /api/v1/auth/register`) with Argon2id hashing
-- [ ] User login endpoint (`POST /api/v1/auth/login`) with session cookie creation
-- [ ] User logout endpoint (`POST /api/v1/auth/logout`) with session invalidation
-- [ ] Current user endpoint (`GET /api/v1/auth/me`)
-- [ ] User profile update (`PATCH /api/v1/users/me`)
-- [ ] Authentication middleware for protected Express routes
-- [ ] Frontend auth pages (`/login`, `/register`)
-- [ ] Frontend session store & auth context (Zustand)
-- [ ] Protected dashboard page (`/dashboard`)
-- [ ] End-to-end integration tests for authentication flow
+### Phase 4 – Room Management (Next)
+- [ ] Room Repository (`apps/api/src/repositories/roomRepository.ts`)
+- [ ] Room Service (`apps/api/src/services/roomService.ts`) with cryptographic invite code generation
+- [ ] Room Controller (`apps/api/src/controllers/roomController.ts`)
+- [ ] Room routes (`apps/api/src/routes/roomRoutes.ts`):
+  - [ ] `POST /api/v1/rooms` (create room)
+  - [ ] `GET /api/v1/rooms` (list user/public rooms)
+  - [ ] `GET /api/v1/rooms/:roomId` (room details & members)
+  - [ ] `POST /api/v1/rooms/join` (join via invite code)
+  - [ ] `DELETE /api/v1/rooms/:roomId/members/me` (leave room)
+  - [ ] `PATCH /api/v1/rooms/:roomId` (lock/unlock, rename)
+  - [ ] `DELETE /api/v1/rooms/:roomId` (delete room - owner only)
+  - [ ] `POST /api/v1/rooms/:roomId/transfer-owner` (transfer ownership)
+  - [ ] `DELETE /api/v1/rooms/:roomId/members/:userId` (kick member - owner/admin)
+- [ ] Room integration tests
+- [ ] Frontend Room UI:
+  - [ ] Create room modal
+  - [ ] Join room page (`apps/web/src/app/join/page.tsx`)
+  - [ ] Room main page layout (`apps/web/src/app/room/[roomId]/page.tsx`)
 
 ---
 
 ## Test Status
 
-- **API Tests**: 3 passed, 0 failed
-- **Typecheck**: 0 errors across all 3 packages
-- **Next.js Build**: Successful
-- **Database Status**: Connected (Live query verified)
-- **Redis Status**: Connected (Live PING verified)
+- **API Tests**: 13 passed, 0 failed (10 Auth/User + 3 Health/Readiness)
+- **Typecheck**: 0 errors across all 3 packages (`packages/shared`, `apps/api`, `apps/web`)
+- **Next.js Production Build**: 7 routes compiled successfully
+- **PostgreSQL**: Connected and verified
+- **Redis**: Connected and verified

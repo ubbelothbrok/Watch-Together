@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Router } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -6,6 +6,8 @@ import { env } from './config/env.js';
 import { requestId } from './middleware/requestId.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRoutes } from './routes/health.js';
+import { authRoutes } from './routes/authRoutes.js';
+import { userRoutes } from './routes/userRoutes.js';
 
 export function createApp(): express.Express {
   const app = express();
@@ -35,14 +37,18 @@ export function createApp(): express.Express {
   app.use(cookieParser());
 
   // ---------------------------------------------------------------------------
-  // Health Routes (no /api/v1 prefix – infrastructure endpoints)
+  // Health Routes (infrastructure endpoints)
   // ---------------------------------------------------------------------------
   app.use(healthRoutes);
 
   // ---------------------------------------------------------------------------
-  // API v1 Routes (will be added in subsequent phases)
+  // API v1 Routes
   // ---------------------------------------------------------------------------
-  // app.use('/api/v1', apiRouter);
+  const apiV1: Router = Router();
+  apiV1.use('/auth', authRoutes);
+  apiV1.use('/users', userRoutes);
+
+  app.use('/api/v1', apiV1);
 
   // ---------------------------------------------------------------------------
   // Error Handling
