@@ -8,6 +8,8 @@ import type {
   UpdateRoomInput,
   RoomPublic,
   RoomWithMembers,
+  VideoPublic,
+  AddVideoInput,
   ApiResponse,
 } from '@watch-together/shared';
 
@@ -129,6 +131,30 @@ class ApiClient {
     await this.request<{ message: string }>(`/api/v1/rooms/${roomId}/transfer-owner`, {
       method: 'POST',
       body: JSON.stringify({ newOwnerId }),
+    });
+  }
+
+  // --- Video Endpoints ---
+  async addVideo(roomId: string, input: AddVideoInput): Promise<VideoPublic> {
+    return this.request<VideoPublic>(`/api/v1/rooms/${roomId}/videos`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
+
+  async getRoomVideos(roomId: string): Promise<VideoPublic[]> {
+    return this.request<VideoPublic[]>(`/api/v1/rooms/${roomId}/videos`);
+  }
+
+  async selectVideo(roomId: string, videoId: string): Promise<VideoPublic> {
+    return this.request<VideoPublic>(`/api/v1/rooms/${roomId}/videos/${videoId}/select`, {
+      method: 'POST',
+    });
+  }
+
+  async removeVideo(roomId: string, videoId: string): Promise<void> {
+    await this.request<{ message: string }>(`/api/v1/rooms/${roomId}/videos/${videoId}`, {
+      method: 'DELETE',
     });
   }
 }

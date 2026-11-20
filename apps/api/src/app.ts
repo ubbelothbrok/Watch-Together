@@ -9,6 +9,7 @@ import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/authRoutes.js';
 import { userRoutes } from './routes/userRoutes.js';
 import { roomRoutes } from './routes/roomRoutes.js';
+import { videoRoutes } from './routes/videoRoutes.js';
 
 export function createApp(): express.Express {
   const app = express();
@@ -49,6 +50,7 @@ export function createApp(): express.Express {
   apiV1.use('/auth', authRoutes);
   apiV1.use('/users', userRoutes);
   apiV1.use('/rooms', roomRoutes);
+  apiV1.use('/rooms/:roomId/videos', videoRoutes);
 
   app.use('/api/v1', apiV1);
 

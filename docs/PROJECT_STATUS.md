@@ -1,12 +1,12 @@
 # WatchTogether – Project Status
 
-> Last updated: Phase 4 – Room Management Complete
+> Last updated: Phase 5 – Video Player Complete
 
 ---
 
 ## Current Phase
 
-**Phase 4 – Room Management (Completed) → Phase 5 – Video Player (Next)**
+**Phase 5 – Video Player (Completed) → Phase 6 – Real-Time Synchronization (Next)**
 
 ---
 
@@ -42,98 +42,71 @@
 - [x] Docker Compose (PostgreSQL 16 Alpine + Redis 7 Alpine with healthchecks)
   - [x] Both containers started and verified healthy
 - [x] Shared package (`@watch-together/shared`)
-  - [x] TypeScript types (User, Room, Playback, Chat, Presence, API)
-  - [x] Zod schemas (Auth, Room, Video, Chat, Playback, Pagination)
-  - [x] Constants (Error codes, Redis keys, configs)
-  - [x] Socket.IO event contracts (typed client/server events)
-  - [x] Shared package successfully compiled to `dist/`
+  - [x] TypeScript types, Zod schemas, constants, typed Socket.IO event contracts
+  - [x] Shared package compiled to `dist/`
 - [x] Database & Prisma
-  - [x] Prisma schema with User, Session, Room, RoomMember, Video, ChatMessage, WatchHistory
-  - [x] UUID primary keys, foreign keys, cascade rules, composite indexes
-  - [x] Prisma Client generated
-  - [x] Database schema pushed to live PostgreSQL container (`prisma db push`)
-- [x] Backend (`@watch-together/api`)
-  - [x] Express application setup (`src/app.ts`, `src/server.ts`)
-  - [x] Environment validation with Zod (`src/config/env.ts`)
-  - [x] Structured logging with Pino and pino-pretty (`src/config/logger.ts`)
-  - [x] PostgreSQL connection (`src/infrastructure/database.ts`)
-  - [x] Redis connection (`src/infrastructure/redis.ts`)
-  - [x] Health check endpoints (`/health`, `/ready`)
-  - [x] Error handling & async wrappers (`src/middleware/errorHandler.ts`)
-  - [x] Request ID middleware (`src/middleware/requestId.ts`)
-  - [x] Security headers with Helmet
-  - [x] CORS configuration with credentials support
-  - [x] Integration tests with Supertest against live Postgres and Redis (3/3 passing)
-- [x] Frontend (`@watch-together/web`)
-  - [x] Next.js 15 App Router setup
-  - [x] Tailwind CSS with custom brand palette
-  - [x] Landing page with Hero, Feature cards, How It Works, and Footer
+  - [x] Prisma schema with all 7 models, UUIDs, relations, cascade rules
+  - [x] Prisma Client generated & schema pushed to live PostgreSQL container
+- [x] Backend Express application (`src/app.ts`, `src/server.ts`)
+  - [x] Structured logging with Pino, error handling, request ID, Helmet, CORS
+  - [x] Health check endpoints (`/health`, `/ready`) tested and verified live
 
 ### Phase 3 – Database and Authentication
-- [x] Argon2id password hashing implementation with memory-hard parameters (`authService.ts`)
+- [x] Argon2id password hashing implementation (`authService.ts`)
 - [x] Session repository & User repository
 - [x] Secure HTTP-only SameSite cookie session management
 - [x] `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
 - [x] `GET /api/v1/users/me`, `PATCH /api/v1/users/me`
 - [x] `requireAuth` & `optionalAuth` Express middlewares
 - [x] 10 authentication & user lifecycle integration tests passing
-- [x] Frontend API Client service (`apps/web/src/services/api.ts`)
-- [x] Frontend Zustand Auth Store (`apps/web/src/stores/authStore.ts`)
-- [x] Frontend Login page (`apps/web/src/app/(auth)/login/page.tsx`)
-- [x] Frontend Registration page (`apps/web/src/app/(auth)/register/page.tsx`)
+- [x] Frontend API Client service, Zustand Auth Store, Login page, Register page, Dashboard page
 
 ### Phase 4 – Room Management
-- [x] Room Repository (`apps/api/src/repositories/roomRepository.ts`) with atomic creator-as-owner transactions
-- [x] Room Service (`apps/api/src/services/roomService.ts`)
-  - [x] Cryptographic 8-character invitation code generator
-  - [x] Room slug generator
-  - [x] Capacity limit enforcement (2–50 participants)
-  - [x] Room lock enforcement
-  - [x] Role-based permission checks (OWNER, ADMIN, MEMBER)
-  - [x] Ownership transfer logic
-  - [x] Member kick protection
-- [x] Room Controller (`apps/api/src/controllers/roomController.ts`)
-- [x] Room REST Routes (`apps/api/src/routes/roomRoutes.ts`)
-  - [x] `POST /api/v1/rooms` (create room)
-  - [x] `GET /api/v1/rooms` (list user's joined rooms)
-  - [x] `GET /api/v1/rooms/public` (list public rooms)
-  - [x] `GET /api/v1/rooms/:roomId` (room details with members)
-  - [x] `POST /api/v1/rooms/join` (join by invite code)
-  - [x] `DELETE /api/v1/rooms/:roomId/members/me` (leave room)
-  - [x] `PATCH /api/v1/rooms/:roomId` (update settings)
-  - [x] `DELETE /api/v1/rooms/:roomId` (delete room)
-  - [x] `POST /api/v1/rooms/:roomId/transfer-owner` (transfer ownership)
-  - [x] `DELETE /api/v1/rooms/:roomId/members/:userId` (kick member)
-- [x] 9 Room lifecycle integration tests (`apps/api/tests/room.test.ts`) passing
-- [x] Frontend Room UI:
-  - [x] Create Room Modal (`apps/web/src/components/room/CreateRoomModal.tsx`)
-  - [x] Join Room page (`apps/web/src/app/join/page.tsx`)
-  - [x] Watch Room page layout (`apps/web/src/app/room/[roomId]/page.tsx`) with video stage, invite link copying, leave room, and chat sidebar
-  - [x] Dashboard updated with active room cards and real-time room listing
-- [x] Full monorepo typecheck clean (0 errors) & static build verified (8/8 routes)
+- [x] Room Repository (`roomRepository.ts`) with atomic transactions
+- [x] Room Service (`roomService.ts`) with cryptographic invite code generation
+- [x] Room Controller & REST Routes (`POST /api/v1/rooms`, `GET /api/v1/rooms`, `POST /api/v1/rooms/join`, `PATCH`, `DELETE`, transfer ownership, kick)
+- [x] 9 Room lifecycle integration tests (`room.test.ts`) passing
+- [x] Frontend Room UI (CreateRoomModal, Join page, Room layout with sidebar and header)
+
+### Phase 5 – Video Player
+- [x] Common Player Provider abstraction (`IVideoPlayerProvider` & `PlayerEvents`)
+- [x] `YouTubeProvider`: Official YouTube IFrame Player API integration
+- [x] `HTML5Provider`: Native HTML5 `<video>` element for MP4/WebM
+- [x] `HLSProvider`: `hls.js` adaptive streaming with Safari native HLS fallback
+- [x] Provider Factory (`createVideoProvider`)
+- [x] Unified Video Controls (`VideoControls.tsx`): Custom seek bar, play/pause, volume slider, speed dropdown (0.5x–2x), fullscreen toggle, timestamps
+- [x] Unified Video Player component (`VideoPlayer.tsx`)
+- [x] URL Validator & Provider Selector (`urlValidator.ts`) with SSRF filtering (rejection of localhost and RFC1918 private IPs)
+- [x] Video Repository (`videoRepository.ts`) & Service (`videoService.ts`)
+- [x] Video REST Routes:
+  - [x] `POST /api/v1/rooms/:roomId/videos` (add video)
+  - [x] `GET /api/v1/rooms/:roomId/videos` (list queued videos)
+  - [x] `POST /api/v1/rooms/:roomId/videos/:videoId/select` (switch active video)
+  - [x] `DELETE /api/v1/rooms/:roomId/videos/:videoId` (remove video)
+- [x] 8 Video integration tests (`video.test.ts`) passing
+- [x] Room page queue tab and video URL loader wired up
 
 ---
 
 ## Pending Tasks
 
-### Phase 5 – Video Player (Next)
-- [ ] Provider abstraction (`IVideoPlayerProvider`)
-- [ ] YouTube Player provider (IFrame API)
-- [ ] HTML5 MP4 Video provider
-- [ ] HLS provider (hls.js)
-- [ ] URL validator & provider selector (regex YouTube IDs, MP4, HLS detection)
-- [ ] Video queue REST endpoints:
-  - [ ] `POST /api/v1/rooms/:roomId/videos` (add video)
-  - [ ] `GET /api/v1/rooms/:roomId/videos` (list videos)
-  - [ ] `POST /api/v1/rooms/:roomId/videos/:videoId/select` (set active video)
-- [ ] Player UI controls (Play/Pause, custom seek bar, timestamp display, volume, speed dropdown, fullscreen)
+### Phase 6 – Real-Time Synchronization (Next)
+- [ ] Socket.IO server initialization with Redis adapter
+- [ ] Handshake authentication using HTTP session cookies (`wt_session`)
+- [ ] Authoritative Redis playback state store (`room:{roomId}:playback`)
+- [ ] State transition logic (Play, Pause, Seek, Rate, LoadVideo)
+- [ ] Version checks & stale command rejection
+- [ ] Socket handlers (`playback:command`, `playback:sync-request`, `room:join`, `room:leave`)
+- [ ] Client Socket Hook (`useSocket.ts`) & Playback Sync Store
+- [ ] Drift correction engine on client (<300ms: no-op, 300-1500ms: rate adjust, >1500ms: hard seek)
+- [ ] Late join synchronization & reconnection recovery
 
 ---
 
 ## Test Status
 
-- **API Tests**: 22 passed, 0 failed (9 Room + 10 Auth + 3 Health)
-- **Typecheck**: 0 errors across all packages
-- **Next.js Production Build**: 8 routes successfully generated
+- **API Tests**: 30 passed, 0 failed (8 Video + 9 Room + 10 Auth + 3 Health)
+- **Typecheck**: 0 errors across all 3 packages (`packages/shared`, `apps/api`, `apps/web`)
+- **Next.js Production Build**: 8 routes compiled successfully
 - **PostgreSQL**: Connected and verified
 - **Redis**: Connected and verified

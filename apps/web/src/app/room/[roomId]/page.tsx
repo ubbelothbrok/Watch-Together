@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
-import type { RoomWithMembers } from '@watch-together/shared';
+import { VideoPlayer } from '@/components/video/VideoPlayer';
+import type { RoomWithMembers, VideoPublic } from '@watch-together/shared';
 
 interface RoomPageProps {
   params: Promise<{ roomId: string }>;
@@ -16,27 +17,38 @@ export default function RoomPage({ params }: RoomPageProps) {
   const router = useRouter();
   const { user, checkAuth } = useAuthStore();
   const [room, setRoom] = useState<RoomWithMembers | null>(null);
+  const [videos, setVideos] = useState<VideoPublic[]>([]);
+  const [activeVideo, setActiveVideo] = useState<VideoPublic | null>(null);
+  const [videoUrlInput, setVideoUrlInput] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isAddingVideo, setIsAddingVideo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [activeTab, setActiveTab] = useState<'chat' | 'members' | 'queue'>('chat');
 
   useEffect(() => {
     checkAuth();
   }, [checkAuth]);
 
   useEffect(() => {
-    async function loadRoom() {
+    async function loadRoomAndVideos() {
       try {
         setIsLoading(true);
-        const data = await api.getRoom(roomId);
-        setRoom(data);
+        const [roomData, videosData] = await Promise.all([
+          api.getRoom(roomId),
+          api.getRoomVideos(roomId),
+        ]);
+        setRoom(roomData);
+        setVideos(videosData);
+        const current = videosData.find((v) => v.isActive) || videosData[0] || null;
+        setActiveVideo(current);
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Failed to load room');
       } finally {
         setIsLoading(false);
       }
     }
-    loadRoom();
+    loadRoomAndVideos();
   }, [roomId]);
 
   const copyInvite = () => {
@@ -54,6 +66,40 @@ export default function RoomPage({ params }: RoomPageProps) {
       router.push('/dashboard');
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : 'Failed to leave room');
+    }
+  };
+
+  const handleAddVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!videoUrlInput.trim()) return;
+
+    try {
+      setIsAddingVideo(true);
+      const newVideo = await api.addVideo(roomId, { url: videoUrlInput.trim() });
+      setVideos((prev) => [newVideo, ...prev]);
+      if (newVideo.isActive || !activeVideo) {
+        setActiveVideo(newVideo);
+      }
+      setVideoUrlInput('');
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to load video URL');
+    } finally {
+      setIsAddingVideo(false);
+    }
+  };
+
+  const handleSelectVideo = async (videoId: string) => {
+    try {
+      const selected = await api.selectVideo(roomId, videoId);
+      setActiveVideo(selected);
+      setVideos((prev) =>
+        prev.map((v) => ({
+          ...v,
+          isActive: v.id === videoId,
+        })),
+      );
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to select video');
     }
   };
 
@@ -102,21 +148,18 @@ export default function RoomPage({ params }: RoomPageProps) {
         </div>
 
         <div className="flex items-center gap-3">
-          {/* Invite Button */}
           <button
             onClick={copyInvite}
             className="inline-flex items-center gap-1.5 rounded-lg border border-surface-700 bg-surface-800 px-3 py-1.5 text-xs font-medium text-surface-200 transition-colors hover:border-surface-600 hover:bg-surface-700"
           >
-            {copied ? '✓ Link Copied!' : `Invite (${room.inviteCode})`}
+            {copied ? '✓ Copied!' : `Invite (${room.inviteCode})`}
           </button>
 
-          {/* Participant count */}
           <div className="flex items-center gap-1.5 text-xs text-surface-400">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
             <span>{room.members.length} watching</span>
           </div>
 
-          {/* Leave Button */}
           {user && room.ownerId !== user.id && (
             <button
               onClick={handleLeave}
@@ -131,69 +174,127 @@ export default function RoomPage({ params }: RoomPageProps) {
       {/* ─── Main Room Grid ─── */}
       <div className="flex flex-1 flex-col overflow-hidden lg:flex-row">
         {/* Left: Video Player Section */}
-        <section className="flex flex-1 flex-col bg-surface-900">
-          <div className="relative flex flex-1 items-center justify-center bg-black">
-            {/* Video Stage Placeholder (Phase 5 will plug the Player here) */}
-            <div className="text-center p-8">
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-surface-800 border border-surface-700">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M8 5.14v14l11-7-11-7z" fill="#9b77ff" />
-                </svg>
-              </div>
-              <h3 className="text-lg font-semibold text-white">No Video Playing</h3>
-              <p className="mt-1 max-w-sm text-sm text-surface-400">
-                Paste a YouTube, direct MP4, or HLS stream link below to begin synchronized playback.
-              </p>
-            </div>
+        <section className="flex flex-1 flex-col bg-surface-950">
+          <div className="relative flex-1 bg-black overflow-hidden flex items-center justify-center">
+            <VideoPlayer
+              url={activeVideo ? activeVideo.url : null}
+              provider={activeVideo ? activeVideo.provider : null}
+            />
           </div>
 
-          {/* Video Control Bar / URL Bar */}
-          <div className="border-t border-surface-800 bg-surface-800/80 p-3">
-            <div className="flex gap-2">
+          {/* Video URL Input Bar */}
+          <div className="border-t border-surface-800 bg-surface-900 p-3">
+            <form onSubmit={handleAddVideo} className="flex gap-2">
               <input
-                type="text"
+                type="url"
+                value={videoUrlInput}
+                onChange={(e) => setVideoUrlInput(e.target.value)}
                 placeholder="Paste video link (YouTube, MP4, HLS)..."
                 className="input-field text-sm py-2"
+                disabled={isAddingVideo}
               />
-              <button className="btn-primary text-sm py-2 px-5 whitespace-nowrap">
-                Load Video
+              <button
+                type="submit"
+                disabled={isAddingVideo || !videoUrlInput.trim()}
+                className="btn-primary text-sm py-2 px-5 whitespace-nowrap"
+              >
+                {isAddingVideo ? 'Loading...' : 'Load Video'}
               </button>
-            </div>
+            </form>
           </div>
         </section>
 
-        {/* Right: Sidebar (Chat & Participants) */}
+        {/* Right: Sidebar */}
         <aside className="flex w-full flex-col border-t border-surface-800 bg-surface-900 lg:w-80 lg:border-l lg:border-t-0">
-          {/* Sidebar Tabs */}
-          <div className="flex border-b border-surface-800">
-            <button className="flex-1 py-3 text-xs font-semibold border-b-2 border-brand-500 text-brand-400">
+          {/* Tabs */}
+          <div className="flex border-b border-surface-800 text-xs">
+            <button
+              onClick={() => setActiveTab('chat')}
+              className={`flex-1 py-3 font-semibold transition-colors ${activeTab === 'chat' ? 'border-b-2 border-brand-500 text-brand-400' : 'text-surface-400 hover:text-white'}`}
+            >
               Chat
             </button>
-            <button className="flex-1 py-3 text-xs font-semibold text-surface-400 hover:text-white transition-colors">
+            <button
+              onClick={() => setActiveTab('members')}
+              className={`flex-1 py-3 font-semibold transition-colors ${activeTab === 'members' ? 'border-b-2 border-brand-500 text-brand-400' : 'text-surface-400 hover:text-white'}`}
+            >
               Members ({room.members.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('queue')}
+              className={`flex-1 py-3 font-semibold transition-colors ${activeTab === 'queue' ? 'border-b-2 border-brand-500 text-brand-400' : 'text-surface-400 hover:text-white'}`}
+            >
+              Queue ({videos.length})
             </button>
           </div>
 
-          {/* Chat Messages Placeholder */}
-          <div className="flex flex-1 flex-col justify-end p-4">
-            <div className="space-y-3 overflow-y-auto">
-              <div className="rounded-lg bg-surface-800/60 p-3 text-xs text-surface-300">
-                <span className="font-semibold text-brand-400">System:</span> Welcome to{' '}
-                <span className="font-medium text-white">{room.name}</span>. Start typing below to chat!
+          {/* Tab Content */}
+          <div className="flex flex-1 flex-col overflow-hidden">
+            {activeTab === 'chat' && (
+              <div className="flex flex-1 flex-col justify-end p-4">
+                <div className="space-y-3 overflow-y-auto">
+                  <div className="rounded-lg bg-surface-800/60 p-3 text-xs text-surface-300">
+                    <span className="font-semibold text-brand-400">System:</span> Welcome to{' '}
+                    <span className="font-medium text-white">{room.name}</span>. Start typing below!
+                  </div>
+                </div>
+                <div className="mt-4 flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Send a message..."
+                    className="input-field text-xs py-2"
+                  />
+                  <button className="btn-primary text-xs py-2 px-3">
+                    Send
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Chat Input */}
-            <div className="mt-4 flex gap-2">
-              <input
-                type="text"
-                placeholder="Send a message..."
-                className="input-field text-xs py-2"
-              />
-              <button className="btn-primary text-xs py-2 px-3">
-                Send
-              </button>
-            </div>
+            {activeTab === 'members' && (
+              <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                {room.members.map((m) => (
+                  <div key={m.id} className="flex items-center justify-between rounded-lg bg-surface-800/50 p-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-600 text-[10px] font-bold text-white uppercase">
+                        {m.user.username.slice(0, 2)}
+                      </div>
+                      <span className="text-xs font-medium text-surface-200">{m.user.username}</span>
+                    </div>
+                    <span className="text-[10px] uppercase font-semibold text-surface-400 tracking-wider">
+                      {m.role}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'queue' && (
+              <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                {videos.length === 0 ? (
+                  <p className="text-center text-xs text-surface-400 py-6">No videos in queue.</p>
+                ) : (
+                  videos.map((vid) => (
+                    <div
+                      key={vid.id}
+                      onClick={() => handleSelectVideo(vid.id)}
+                      className={`cursor-pointer rounded-lg border p-2.5 transition-all ${vid.isActive ? 'border-brand-500 bg-brand-500/10' : 'border-surface-700/60 bg-surface-800/50 hover:border-surface-600'}`}
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-white truncate max-w-[180px]">{vid.title}</span>
+                        <span className="text-[10px] rounded px-1.5 py-0.5 bg-surface-700 font-mono text-brand-300">
+                          {vid.provider}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex justify-between text-[10px] text-surface-400">
+                        <span>By {vid.addedBy.username}</span>
+                        {vid.isActive && <span className="text-emerald-400 font-bold">Now Playing</span>}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         </aside>
       </div>
