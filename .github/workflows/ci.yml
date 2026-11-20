@@ -1,0 +1,91 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  validate-and-test:
+    name: Lint, Typecheck, Test & Build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgrespassword
+          POSTGRES_DB: watchtogether_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: 12.21.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck all workspaces
+        run: pnpm -r run typecheck
+
+      - name: Generate Prisma Client & Push Database Schema
+        env:
+          DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/watchtogether_test?schema=public
+          REDIS_URL: redis://localhost:6379
+          JWT_SECRET: supersecretproductionjwtkeyforci1234567890!
+          SESSION_SECRET: supersecretproductionsessionkeyforci1234567890!
+          PORT: 4000
+          NODE_ENV: test
+        run: |
+          pnpm db:push
+
+      - name: Run Test Suite
+        env:
+          DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/watchtogether_test?schema=public
+          REDIS_URL: redis://localhost:6379
+          JWT_SECRET: supersecretproductionjwtkeyforci1234567890!
+          SESSION_SECRET: supersecretproductionsessionkeyforci1234567890!
+          PORT: 4000
+          NODE_ENV: test
+        run: pnpm test:api
+
+      - name: Build Shared Package
+        run: pnpm build:shared
+
+      - name: Build Express Backend API
+        run: pnpm build:api
+
+      - name: Build Next.js Web Frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:4000
+          NEXT_PUBLIC_WS_URL: http://localhost:4000
+        run: pnpm build:web
