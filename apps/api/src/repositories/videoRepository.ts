@@ -1,6 +1,10 @@
 import { prisma } from '../infrastructure/database.js';
 import type { Video, VideoProvider } from '@prisma/client';
 
+export type VideoWithAddedBy = Video & {
+  addedBy: { id: string; username: string };
+};
+
 export class VideoRepository {
   async create(data: {
     roomId: string;
@@ -17,7 +21,7 @@ export class VideoRepository {
     });
   }
 
-  async findById(id: string): Promise<Video | null> {
+  async findById(id: string): Promise<VideoWithAddedBy | null> {
     return prisma.video.findUnique({
       where: { id },
       include: {
@@ -28,7 +32,7 @@ export class VideoRepository {
     });
   }
 
-  async findByRoomId(roomId: string): Promise<Video[]> {
+  async findByRoomId(roomId: string): Promise<VideoWithAddedBy[]> {
     return prisma.video.findMany({
       where: { roomId },
       include: {
@@ -40,7 +44,7 @@ export class VideoRepository {
     });
   }
 
-  async findActiveByRoomId(roomId: string): Promise<Video | null> {
+  async findActiveByRoomId(roomId: string): Promise<VideoWithAddedBy | null> {
     return prisma.video.findFirst({
       where: { roomId, isActive: true },
       include: {
@@ -51,7 +55,7 @@ export class VideoRepository {
     });
   }
 
-  async setActiveVideo(roomId: string, videoId: string): Promise<Video> {
+  async setActiveVideo(roomId: string, videoId: string): Promise<VideoWithAddedBy> {
     return prisma.$transaction(async (tx) => {
       // Deactivate any currently active video in this room
       await tx.video.updateMany({

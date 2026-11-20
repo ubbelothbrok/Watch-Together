@@ -10,6 +10,7 @@ import type {
   RoomWithMembers,
   VideoPublic,
   AddVideoInput,
+  ChatMessagePublic,
   ApiResponse,
 } from '@watch-together/shared';
 
@@ -156,6 +157,11 @@ class ApiClient {
     await this.request<{ message: string }>(`/api/v1/rooms/${roomId}/videos/${videoId}`, {
       method: 'DELETE',
     });
+  }
+
+  // --- Chat Endpoints ---
+  async getRoomMessages(roomId: string, page = 1, perPage = 50): Promise<ChatMessagePublic[]> {
+    return this.request<ChatMessagePublic[]>(`/api/v1/rooms/${roomId}/messages?page=${page}&perPage=${perPage}`);
   }
 }
 

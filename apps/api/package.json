@@ -20,6 +20,7 @@
     "@watch-together/shared": "workspace:*",
     "argon2": "^0.41.0",
     "connect-redis": "^8.0.0",
+    "cookie": "^2.0.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^18.0.10",
@@ -34,12 +35,14 @@
     "zod": "^3.24.0"
   },
   "devDependencies": {
+    "@types/cookie": "^1.0.0",
     "@types/cookie-parser": "^1.4.7",
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/express-session": "^1.18.0",
     "@types/node": "^22.10.0",
     "@types/supertest": "^6.0.2",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.0.0",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",

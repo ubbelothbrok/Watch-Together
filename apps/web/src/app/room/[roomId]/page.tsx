@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useEffect, use } from 'react';
+import { useState, useEffect, use, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/services/api';
 import { useAuthStore } from '@/stores/authStore';
 import { VideoPlayer } from '@/components/video/VideoPlayer';
-import type { RoomWithMembers, VideoPublic } from '@watch-together/shared';
+import { useSocket } from '@/hooks/useSocket';
+import type { RoomWithMembers, VideoPublic, ChatMessagePublic, PlaybackState, RoomMemberPublic } from '@watch-together/shared';
 
 interface RoomPageProps {
   params: Promise<{ roomId: string }>;
@@ -19,27 +20,36 @@ export default function RoomPage({ params }: RoomPageProps) {
   const [room, setRoom] = useState<RoomWithMembers | null>(null);
   const [videos, setVideos] = useState<VideoPublic[]>([]);
   const [activeVideo, setActiveVideo] = useState<VideoPublic | null>(null);
+  const [messages, setMessages] = useState<ChatMessagePublic[]>([]);
+  const [typingUsers, setTypingUsers] = useState<Record<string, { username: string; timer: NodeJS.Timeout }>>({});
   const [videoUrlInput, setVideoUrlInput] = useState('');
+  const [chatInput, setChatInput] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isAddingVideo, setIsAddingVideo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<'chat' | 'members' | 'queue'>('chat');
+  const chatBottomRef = useRef<HTMLDivElement>(null);
+
+  const currentPlaybackStateRef = useRef<PlaybackState | null>(null);
 
   useEffect(() => {
     checkAuth();
   }, [checkAuth]);
 
+  // Load Room, Videos, and Chat History from REST
   useEffect(() => {
-    async function loadRoomAndVideos() {
+    async function initRoom() {
       try {
         setIsLoading(true);
-        const [roomData, videosData] = await Promise.all([
+        const [roomData, videosData, initialMessages] = await Promise.all([
           api.getRoom(roomId),
           api.getRoomVideos(roomId),
+          api.getRoomMessages(roomId).catch(() => []),
         ]);
         setRoom(roomData);
         setVideos(videosData);
+        setMessages(initialMessages);
         const current = videosData.find((v) => v.isActive) || videosData[0] || null;
         setActiveVideo(current);
       } catch (err: unknown) {
@@ -48,8 +58,89 @@ export default function RoomPage({ params }: RoomPageProps) {
         setIsLoading(false);
       }
     }
-    loadRoomAndVideos();
+    initRoom();
   }, [roomId]);
+
+  // Handle incoming playback update
+  const handlePlaybackUpdate = useCallback((newState: PlaybackState) => {
+    currentPlaybackStateRef.current = newState;
+    if (newState.videoId && (!activeVideo || activeVideo.id !== newState.videoId)) {
+      api.getRoomVideos(roomId).then((vids) => {
+        setVideos(vids);
+        const chosen = vids.find((v) => v.id === newState.videoId) || null;
+        if (chosen) setActiveVideo(chosen);
+      });
+    }
+  }, [roomId, activeVideo]);
+
+  // Handle incoming chat message
+  const handleChatMessage = useCallback((msg: ChatMessagePublic) => {
+    setMessages((prev) => [...prev, msg]);
+    setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+  }, []);
+
+  // Handle typing indicator
+  const handleTypingUpdate = useCallback((userId: string, username: string, isTyping: boolean) => {
+    setTypingUsers((prev) => {
+      const copy = { ...prev };
+      if (copy[userId]) clearTimeout(copy[userId].timer);
+
+      if (!isTyping) {
+        delete copy[userId];
+        return copy;
+      }
+
+      const timer = setTimeout(() => {
+        setTypingUsers((current) => {
+          const next = { ...current };
+          delete next[userId];
+          return next;
+        });
+      }, 3000);
+
+      copy[userId] = { username, timer };
+      return copy;
+    });
+  }, []);
+
+  // Handle member joined
+  const handleMemberJoined = useCallback((member: RoomMemberPublic) => {
+    setRoom((prev) => {
+      if (!prev) return null;
+      if (prev.members.some((m) => m.userId === member.userId)) return prev;
+      return {
+        ...prev,
+        members: [...prev.members, member],
+      };
+    });
+  }, []);
+
+  // Handle member left
+  const handleMemberLeft = useCallback((userId: string) => {
+    setRoom((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        members: prev.members.filter((m) => m.userId !== userId),
+      };
+    });
+  }, []);
+
+  // Connect Real-Time Socket
+  const {
+    isConnected,
+    playbackState,
+    sendPlaybackCommand,
+    sendChatMessage,
+    sendTyping,
+  } = useSocket({
+    roomId,
+    onPlaybackUpdate: handlePlaybackUpdate,
+    onChatMessage: handleChatMessage,
+    onTypingUpdate: handleTypingUpdate,
+    onMemberJoined: handleMemberJoined,
+    onMemberLeft: handleMemberLeft,
+  });
 
   const copyInvite = () => {
     if (!room) return;
@@ -77,10 +168,11 @@ export default function RoomPage({ params }: RoomPageProps) {
       setIsAddingVideo(true);
       const newVideo = await api.addVideo(roomId, { url: videoUrlInput.trim() });
       setVideos((prev) => [newVideo, ...prev]);
-      if (newVideo.isActive || !activeVideo) {
-        setActiveVideo(newVideo);
-      }
+      setActiveVideo(newVideo);
       setVideoUrlInput('');
+
+      // Send load-video command through Socket to synchronize everyone
+      sendPlaybackCommand('load-video', { videoId: newVideo.id });
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : 'Failed to load video URL');
     } finally {
@@ -98,9 +190,24 @@ export default function RoomPage({ params }: RoomPageProps) {
           isActive: v.id === videoId,
         })),
       );
+      // Synchronize through socket
+      sendPlaybackCommand('load-video', { videoId });
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : 'Failed to select video');
     }
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chatInput.trim()) return;
+    const text = chatInput.trim();
+    setChatInput('');
+    await sendChatMessage(text);
+  };
+
+  const handleChatInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setChatInput(e.target.value);
+    sendTyping();
   };
 
   if (isLoading) {
@@ -128,6 +235,8 @@ export default function RoomPage({ params }: RoomPageProps) {
     );
   }
 
+  const typingNames = Object.values(typingUsers).map((u) => u.username);
+
   return (
     <div className="flex h-screen flex-col bg-surface-950 text-surface-50">
       {/* ─── Room Header ─── */}
@@ -148,6 +257,12 @@ export default function RoomPage({ params }: RoomPageProps) {
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Real-time Connection Indicator */}
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className={`h-2 w-2 rounded-full ${isConnected ? 'bg-emerald-400' : 'bg-red-400 animate-pulse'}`} />
+            <span className="text-surface-400">{isConnected ? 'Live' : 'Connecting'}</span>
+          </div>
+
           <button
             onClick={copyInvite}
             className="inline-flex items-center gap-1.5 rounded-lg border border-surface-700 bg-surface-800 px-3 py-1.5 text-xs font-medium text-surface-200 transition-colors hover:border-surface-600 hover:bg-surface-700"
@@ -156,7 +271,6 @@ export default function RoomPage({ params }: RoomPageProps) {
           </button>
 
           <div className="flex items-center gap-1.5 text-xs text-surface-400">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
             <span>{room.members.length} watching</span>
           </div>
 
@@ -179,6 +293,12 @@ export default function RoomPage({ params }: RoomPageProps) {
             <VideoPlayer
               url={activeVideo ? activeVideo.url : null}
               provider={activeVideo ? activeVideo.provider : null}
+              initialPlaying={playbackState?.status === 'playing'}
+              initialTime={playbackState?.position ?? 0}
+              onPlayCommand={() => sendPlaybackCommand('play')}
+              onPauseCommand={() => sendPlaybackCommand('pause')}
+              onSeekCommand={(sec) => sendPlaybackCommand('seek', { position: sec })}
+              onRateCommand={(rate) => sendPlaybackCommand('set-rate', { playbackRate: rate })}
             />
           </div>
 
@@ -231,23 +351,55 @@ export default function RoomPage({ params }: RoomPageProps) {
           {/* Tab Content */}
           <div className="flex flex-1 flex-col overflow-hidden">
             {activeTab === 'chat' && (
-              <div className="flex flex-1 flex-col justify-end p-4">
-                <div className="space-y-3 overflow-y-auto">
+              <div className="flex flex-1 flex-col justify-between p-4 overflow-hidden">
+                {/* Messages List */}
+                <div className="flex-1 overflow-y-auto space-y-3 pr-1">
                   <div className="rounded-lg bg-surface-800/60 p-3 text-xs text-surface-300">
                     <span className="font-semibold text-brand-400">System:</span> Welcome to{' '}
-                    <span className="font-medium text-white">{room.name}</span>. Start typing below!
+                    <span className="font-medium text-white">{room.name}</span>. Play, pause, or chat — everything is in sync!
                   </div>
+
+                  {messages.map((m) => {
+                    const isSelf = user?.id === m.user.id;
+                    return (
+                      <div key={m.id} className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
+                        <div className="flex items-center gap-1.5 mb-1 text-[11px] text-surface-400">
+                          <span className="font-semibold text-surface-300">{m.user.username}</span>
+                          <span>{new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                        <div
+                          className={`rounded-xl px-3 py-2 text-xs max-w-[85%] break-words ${
+                            isSelf ? 'bg-brand-500 text-white' : 'bg-surface-800 text-surface-100'
+                          }`}
+                        >
+                          {m.content}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div ref={chatBottomRef} />
                 </div>
-                <div className="mt-4 flex gap-2">
+
+                {/* Typing Indicator */}
+                {typingNames.length > 0 && (
+                  <div className="py-1 text-[11px] text-brand-400 animate-pulse">
+                    {typingNames.join(', ')} {typingNames.length === 1 ? 'is' : 'are'} typing...
+                  </div>
+                )}
+
+                {/* Chat Input */}
+                <form onSubmit={handleSendMessage} className="mt-3 flex gap-2">
                   <input
                     type="text"
+                    value={chatInput}
+                    onChange={handleChatInputChange}
                     placeholder="Send a message..."
                     className="input-field text-xs py-2"
                   />
-                  <button className="btn-primary text-xs py-2 px-3">
+                  <button type="submit" disabled={!chatInput.trim()} className="btn-primary text-xs py-2 px-3">
                     Send
                   </button>
-                </div>
+                </form>
               </div>
             )}
 

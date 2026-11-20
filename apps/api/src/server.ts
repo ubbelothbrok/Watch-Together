@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { env, logger } from './config/index.js';
 import { connectDatabase, disconnectDatabase } from './infrastructure/database.js';
 import { connectRedis, disconnectRedis } from './infrastructure/redis.js';
+import { initializeSocketIO } from './sockets/index.js';
 
 async function main(): Promise<void> {
   logger.info('🚀 Starting WatchTogether API server…');
@@ -15,7 +16,8 @@ async function main(): Promise<void> {
   const app = createApp();
   const httpServer = createServer(app);
 
-  // TODO: Attach Socket.IO in Phase 6
+  // Attach Socket.IO
+  const io = initializeSocketIO(httpServer);
 
   // Start listening
   httpServer.listen(env.API_PORT, env.API_HOST, () => {
@@ -29,11 +31,13 @@ async function main(): Promise<void> {
   // ---------------------------------------------------------------------------
   const shutdown = async (signal: string): Promise<void> => {
     logger.info(`${signal} received – shutting down gracefully…`);
-    httpServer.close(async () => {
-      await disconnectRedis();
-      await disconnectDatabase();
-      logger.info('Server shut down');
-      process.exit(0);
+    io.close(async () => {
+      httpServer.close(async () => {
+        await disconnectRedis();
+        await disconnectDatabase();
+        logger.info('Server shut down');
+        process.exit(0);
+      });
     });
 
     // Force shutdown after 10 seconds
