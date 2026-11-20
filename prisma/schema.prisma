@@ -1,0 +1,177 @@
+// Prisma schema for WatchTogether
+// PostgreSQL with UUID primary keys
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// User
+// =============================================================================
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  username     String   @unique @db.VarChar(32)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  avatarUrl    String?  @map("avatar_url") @db.VarChar(512)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  ownedRooms    Room[]          @relation("RoomOwner")
+  memberships   RoomMember[]
+  chatMessages  ChatMessage[]
+  videos        Video[]         @relation("VideoAddedBy")
+  watchHistory  WatchHistory[]
+  sessions      Session[]
+
+  @@map("users")
+}
+
+// =============================================================================
+// Session (server-side session storage)
+// =============================================================================
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  token     String   @unique @db.VarChar(255)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  userAgent String?  @map("user_agent") @db.VarChar(512)
+  ipAddress String?  @map("ip_address") @db.VarChar(45)
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// =============================================================================
+// Room
+// =============================================================================
+model Room {
+  id             String     @id @default(uuid()) @db.Uuid
+  name           String     @db.VarChar(100)
+  slug           String     @unique @db.VarChar(120)
+  ownerId        String     @map("owner_id") @db.Uuid
+  inviteCode     String     @unique @map("invite_code") @db.VarChar(16)
+  isPrivate      Boolean    @default(false) @map("is_private")
+  isLocked       Boolean    @default(false) @map("is_locked")
+  maxParticipants Int       @default(10) @map("max_participants")
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  owner        User           @relation("RoomOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members      RoomMember[]
+  videos       Video[]
+  chatMessages ChatMessage[]
+  watchHistory WatchHistory[]
+
+  @@index([ownerId])
+  @@index([inviteCode])
+  @@map("rooms")
+}
+
+// =============================================================================
+// Room Member
+// =============================================================================
+enum MemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model RoomMember {
+  id       String     @id @default(uuid()) @db.Uuid
+  roomId   String     @map("room_id") @db.Uuid
+  userId   String     @map("user_id") @db.Uuid
+  role     MemberRole @default(MEMBER)
+  joinedAt DateTime   @default(now()) @map("joined_at") @db.Timestamptz
+
+  // Relations
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([roomId])
+  @@index([userId])
+  @@map("room_members")
+}
+
+// =============================================================================
+// Video
+// =============================================================================
+enum VideoProvider {
+  YOUTUBE
+  MP4
+  HLS
+}
+
+model Video {
+  id        String        @id @default(uuid()) @db.Uuid
+  roomId    String        @map("room_id") @db.Uuid
+  addedById String        @map("added_by_id") @db.Uuid
+  url       String        @db.VarChar(2048)
+  title     String?       @db.VarChar(255)
+  provider  VideoProvider
+  duration  Float?        @db.DoublePrecision
+  thumbnail String?       @db.VarChar(2048)
+  isActive  Boolean       @default(false) @map("is_active")
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  room    Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  addedBy User @relation("VideoAddedBy", fields: [addedById], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@index([roomId, isActive])
+  @@map("videos")
+}
+
+// =============================================================================
+// Chat Message
+// =============================================================================
+model ChatMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  content   String   @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@index([userId])
+  @@map("chat_messages")
+}
+
+// =============================================================================
+// Watch History
+// =============================================================================
+model WatchHistory {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  videoUrl  String   @map("video_url") @db.VarChar(2048)
+  videoTitle String? @map("video_title") @db.VarChar(255)
+  provider  VideoProvider
+  watchedAt DateTime @default(now()) @map("watched_at") @db.Timestamptz
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room Room @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
+  @@index([userId, watchedAt(sort: Desc)])
+  @@map("watch_history")
+}
