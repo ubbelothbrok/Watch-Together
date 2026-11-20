@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
 import { requestId } from './middleware/requestId.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -38,6 +39,43 @@ export function createApp(): express.Express {
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: false }));
   app.use(cookieParser());
+
+  // ---------------------------------------------------------------------------
+  // Security: Rate Limiting
+  // ---------------------------------------------------------------------------
+  if (env.NODE_ENV !== 'test') {
+    const generalLimiter = rateLimit({
+      windowMs: env.RATE_LIMIT_WINDOW_MS,
+      max: env.RATE_LIMIT_MAX_REQUESTS,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many requests from this IP, please try again later.',
+        },
+      },
+    });
+
+    const authLimiter = rateLimit({
+      windowMs: 60 * 1000, // 1 minute window
+      max: 10, // 10 attempts per minute
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        success: false,
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many authentication attempts, please wait a minute.',
+        },
+      },
+    });
+
+    app.use('/api/', generalLimiter);
+    app.use('/api/v1/auth/login', authLimiter);
+    app.use('/api/v1/auth/register', authLimiter);
+  }
 
   // ---------------------------------------------------------------------------
   // Health Routes (infrastructure endpoints)
