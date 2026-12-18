@@ -81,3 +81,6 @@ export const ROOM_CONFIG = {
   minParticipants: 2,
   inviteCodeLength: 8,
 } as const;
+
+
+
